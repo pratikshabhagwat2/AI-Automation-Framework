@@ -1,0 +1,32 @@
+{
+  "feature": "login",
+  "url": "/login",
+  "selectors": {
+    "email_input":    "input[type='email'], input[name='email'], #email",
+    "password_input": "input[type='password'], input[name='password'], #password",
+    "submit_button":  "button[type='submit'], button:has-text('Login'), button:has-text('Sign in')",
+    "error_message":  "[role='alert'], .error, [class*='error']"
+  },
+  "form_fields": [
+    {"key": "email_input",    "type": "email",    "required": true, "label": "email"},
+    {"key": "password_input", "type": "password", "required": true, "label": "password"}
+  ],
+  "valid_credentials": {
+    "email_input":    "${TEST_EMAIL}",
+    "password_input": "${TEST_PASSWORD}"
+  },
+  "expected_redirect_after_success": "/dashboard",
+  "security_fields": ["email_input", "password_input"],
+  "masked_fields":   ["password_input"],
+  "show_hide_toggle": true,
+  "navigation_links": [
+    {"label": "register", "expected_url": "/register"}
+  ],
+  "viewports": [
+    {"width": 1440, "height": 900,  "label": "desktop"},
+    {"width": 1280, "height": 800,  "label": "laptop"},
+    {"width": 1024, "height": 768,  "label": "tablet_landscape"},
+    {"width": 768,  "height": 1024, "label": "tablet_portrait"},
+    {"width": 390,  "height": 844,  "label": "mobile"}
+  ]
+}

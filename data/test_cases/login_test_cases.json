@@ -1,0 +1,248 @@
+{
+  "feature": "Login",
+  "generated_by": "AI (offline after this point)",
+  "test_cases": [
+    {
+      "id": "LOGIN_001",
+      "description": "Valid login with correct email and password",
+      "steps": [
+        "Send POST /api/v1/auth/login with valid email and password",
+        "Verify response status is 200",
+        "Verify response contains access_token",
+        "Verify token is non-empty string"
+      ],
+      "expected_result": "200 OK with access_token in response body",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "LOGIN_002",
+      "description": "Login with wrong password",
+      "steps": [
+        "Send POST /api/v1/auth/login with valid email and wrong password",
+        "Verify response status is 401",
+        "Verify error message indicates invalid credentials"
+      ],
+      "expected_result": "401 Unauthorized with error message",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_003",
+      "description": "Login with non-existent email",
+      "steps": [
+        "Send POST /api/v1/auth/login with unregistered email",
+        "Verify response status is 401 or 404",
+        "Verify error message does not reveal whether email exists (security)"
+      ],
+      "expected_result": "401 with generic 'invalid credentials' message (not 'email not found')",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_004",
+      "description": "Login with empty email field",
+      "steps": [
+        "Send POST /api/v1/auth/login with empty string for email",
+        "Verify response status is 400",
+        "Verify validation error message mentions email field"
+      ],
+      "expected_result": "400 Bad Request with field-level validation error",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_005",
+      "description": "Login with empty password field",
+      "steps": [
+        "Send POST /api/v1/auth/login with empty string for password",
+        "Verify response status is 400",
+        "Verify validation error message mentions password field"
+      ],
+      "expected_result": "400 Bad Request with field-level validation error",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_006",
+      "description": "Login with completely empty body",
+      "steps": [
+        "Send POST /api/v1/auth/login with empty JSON body {}",
+        "Verify response status is 400",
+        "Verify both email and password errors are returned"
+      ],
+      "expected_result": "400 Bad Request listing all missing required fields",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_007",
+      "description": "Login with malformed email format",
+      "steps": [
+        "Send POST /api/v1/auth/login with email='notanemail'",
+        "Verify response status is 400",
+        "Verify error states invalid email format"
+      ],
+      "expected_result": "400 Bad Request with email format validation error",
+      "priority": "Medium",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_008",
+      "description": "Login with SQL injection in email field",
+      "steps": [
+        "Send POST /api/v1/auth/login with email=\"' OR 1=1 --\"",
+        "Verify response status is 400 or 401",
+        "Verify no server crash (no 500 response)",
+        "Verify no sensitive data is returned"
+      ],
+      "expected_result": "400 or 401 — server handles gracefully without exposing DB errors",
+      "priority": "High",
+      "type": "edge"
+    },
+    {
+      "id": "LOGIN_009",
+      "description": "Login with XSS payload in email field",
+      "steps": [
+        "Send POST /api/v1/auth/login with email=\"<script>alert(1)</script>@x.com\"",
+        "Verify response status is 400",
+        "Verify payload is not reflected back unescaped in response"
+      ],
+      "expected_result": "400 with sanitized/escaped error message — no XSS reflected",
+      "priority": "High",
+      "type": "edge"
+    },
+    {
+      "id": "LOGIN_010",
+      "description": "Login with 500-character password",
+      "steps": [
+        "Generate a 500-character string",
+        "Send POST /api/v1/auth/login with valid email and 500-char password",
+        "Verify no server crash (no 500)"
+      ],
+      "expected_result": "400 (max length exceeded) or 401 — server does not crash",
+      "priority": "Medium",
+      "type": "edge"
+    },
+    {
+      "id": "LOGIN_011",
+      "description": "Login with extra unknown fields in body",
+      "steps": [
+        "Send POST /api/v1/auth/login with email, password, and extra field 'role=admin'",
+        "Verify extra fields are ignored",
+        "Verify login succeeds normally for valid credentials"
+      ],
+      "expected_result": "200 OK — unknown fields ignored without error",
+      "priority": "Low",
+      "type": "edge"
+    },
+    {
+      "id": "LOGIN_012",
+      "description": "Login with Content-Type missing from headers",
+      "steps": [
+        "Send POST /api/v1/auth/login without Content-Type: application/json header",
+        "Verify response is 400 or 415 Unsupported Media Type"
+      ],
+      "expected_result": "400 or 415 — server rejects malformed request",
+      "priority": "Medium",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_013",
+      "description": "Rate limiting — 10 failed logins in quick succession",
+      "steps": [
+        "Send 10 POST /api/v1/auth/login requests with wrong password in rapid succession",
+        "Verify response status becomes 429 after threshold",
+        "Verify Retry-After header is present"
+      ],
+      "expected_result": "429 Too Many Requests with Retry-After header after threshold exceeded",
+      "priority": "High",
+      "type": "edge"
+    },
+    {
+      "id": "LOGIN_014",
+      "description": "Login with email containing leading/trailing whitespace",
+      "steps": [
+        "Send POST /api/v1/auth/login with email='  user@example.com  '",
+        "Verify server trims whitespace and authenticates correctly"
+      ],
+      "expected_result": "200 OK — whitespace trimmed, login succeeds",
+      "priority": "Low",
+      "type": "edge"
+    },
+    {
+      "id": "LOGIN_015",
+      "description": "Login with uppercase email (case insensitivity check)",
+      "steps": [
+        "Register with email 'user@example.com'",
+        "Send POST /api/v1/auth/login with email='USER@EXAMPLE.COM'",
+        "Verify login succeeds"
+      ],
+      "expected_result": "200 OK — email matching is case-insensitive",
+      "priority": "Medium",
+      "type": "edge"
+    },
+    {
+      "id": "LOGIN_016",
+      "description": "UI — Login page renders without console errors",
+      "steps": [
+        "Navigate to /login",
+        "Check for JS console errors",
+        "Verify email input, password input, and submit button are visible"
+      ],
+      "expected_result": "Page loads cleanly with all elements present and no JS errors",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "LOGIN_017",
+      "description": "UI — Submit with empty fields shows inline validation",
+      "steps": [
+        "Navigate to /login",
+        "Click Submit without entering any data",
+        "Verify inline error messages appear below each field"
+      ],
+      "expected_result": "Inline validation errors shown for email and password fields",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "LOGIN_018",
+      "description": "UI — Password field masks input",
+      "steps": [
+        "Navigate to /login",
+        "Type in password field",
+        "Verify characters are masked (type=password)"
+      ],
+      "expected_result": "Password input is masked by default",
+      "priority": "Medium",
+      "type": "positive"
+    },
+    {
+      "id": "LOGIN_019",
+      "description": "UI — Successful login redirects to dashboard",
+      "steps": [
+        "Navigate to /login",
+        "Enter valid credentials",
+        "Click Submit",
+        "Verify URL changes to /dashboard or home route"
+      ],
+      "expected_result": "User is redirected to dashboard after successful login",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "LOGIN_020",
+      "description": "UI — Double-click Submit does not send duplicate requests",
+      "steps": [
+        "Navigate to /login",
+        "Enter valid credentials",
+        "Double-click Submit button rapidly",
+        "Verify only one API call is made"
+      ],
+      "expected_result": "Submit button is disabled after first click — only one request sent",
+      "priority": "High",
+      "type": "edge"
+    }
+  ]
+}

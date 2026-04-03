@@ -1,0 +1,287 @@
+{
+  "feature": "Registration",
+  "generated_by": "AI (offline after this point)",
+  "test_cases": [
+    {
+      "id": "REG_001",
+      "description": "Valid registration with all required fields",
+      "steps": [
+        "Send POST /api/v1/auth/register with valid email, password, confirmPassword, name",
+        "Verify response status is 201",
+        "Verify response contains user object or success message"
+      ],
+      "expected_result": "201 Created with user object or access_token",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "REG_002",
+      "description": "Duplicate email registration attempt",
+      "steps": [
+        "Register with email 'exists@example.com'",
+        "Attempt to register again with same email",
+        "Verify response status is 409 Conflict",
+        "Verify error message indicates email already in use"
+      ],
+      "expected_result": "409 Conflict with 'email already registered' message",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "REG_003",
+      "description": "Password and confirmPassword mismatch",
+      "steps": [
+        "Send POST /api/v1/auth/register with password='Test@1234' and confirmPassword='Different@1'",
+        "Verify response status is 400",
+        "Verify error message mentions password mismatch"
+      ],
+      "expected_result": "400 Bad Request with 'passwords do not match' error",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "REG_004",
+      "description": "Weak password — too short",
+      "steps": [
+        "Send POST /api/v1/auth/register with password='abc'",
+        "Verify response status is 400",
+        "Verify error message states minimum password length"
+      ],
+      "expected_result": "400 with password length validation error",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "REG_005",
+      "description": "Weak password — no special character or number",
+      "steps": [
+        "Send POST /api/v1/auth/register with password='OnlyLetters'",
+        "Verify response status is 400",
+        "Verify error message explains password complexity requirement"
+      ],
+      "expected_result": "400 with password complexity validation error",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "REG_006",
+      "description": "Empty email field",
+      "steps": [
+        "Send POST /api/v1/auth/register with email=''",
+        "Verify response status is 400",
+        "Verify validation error mentions email field"
+      ],
+      "expected_result": "400 with email required error",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "REG_007",
+      "description": "Empty password field",
+      "steps": [
+        "Send POST /api/v1/auth/register with password=''",
+        "Verify response status is 400",
+        "Verify validation error mentions password field"
+      ],
+      "expected_result": "400 with password required error",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "REG_008",
+      "description": "Empty request body",
+      "steps": [
+        "Send POST /api/v1/auth/register with empty JSON body {}",
+        "Verify response status is 400",
+        "Verify all required field errors are returned"
+      ],
+      "expected_result": "400 listing all missing required fields",
+      "priority": "High",
+      "type": "negative"
+    },
+    {
+      "id": "REG_009",
+      "description": "Invalid email format",
+      "steps": [
+        "Send POST /api/v1/auth/register with email='notanemail'",
+        "Verify response status is 400",
+        "Verify error mentions invalid email format"
+      ],
+      "expected_result": "400 with email format validation error",
+      "priority": "Medium",
+      "type": "negative"
+    },
+    {
+      "id": "REG_010",
+      "description": "Email with plus-addressing (valid RFC format)",
+      "steps": [
+        "Send POST /api/v1/auth/register with email='user+tag@example.com'",
+        "Verify registration succeeds"
+      ],
+      "expected_result": "201 Created — plus-addressing is valid per RFC 5321",
+      "priority": "Medium",
+      "type": "edge"
+    },
+    {
+      "id": "REG_011",
+      "description": "SQL injection in email field",
+      "steps": [
+        "Send POST /api/v1/auth/register with email=\"' OR 1=1 --\"",
+        "Verify response is 400 or 500 is NOT returned",
+        "Verify no DB error message is leaked"
+      ],
+      "expected_result": "400 — no crash, no DB error exposed",
+      "priority": "High",
+      "type": "edge"
+    },
+    {
+      "id": "REG_012",
+      "description": "XSS payload in name field",
+      "steps": [
+        "Send POST /api/v1/auth/register with name='<script>alert(1)</script>'",
+        "Verify server sanitizes or rejects the input",
+        "Verify payload is not reflected unescaped in response"
+      ],
+      "expected_result": "201 with escaped name OR 400 — no XSS reflected in response",
+      "priority": "High",
+      "type": "edge"
+    },
+    {
+      "id": "REG_013",
+      "description": "500-character name",
+      "steps": [
+        "Send POST /api/v1/auth/register with name = 500-character string",
+        "Verify no 500 error",
+        "Verify appropriate max-length error or truncation"
+      ],
+      "expected_result": "400 with max length error — server does not crash",
+      "priority": "Medium",
+      "type": "edge"
+    },
+    {
+      "id": "REG_014",
+      "description": "Email with uppercase letters (case normalization)",
+      "steps": [
+        "Register with email='USER@EXAMPLE.COM'",
+        "Attempt login with 'user@example.com'",
+        "Verify login succeeds"
+      ],
+      "expected_result": "Email stored lowercase — login works regardless of case",
+      "priority": "Medium",
+      "type": "edge"
+    },
+    {
+      "id": "REG_015",
+      "description": "Password stored as hash — not plain text",
+      "steps": [
+        "Register a user",
+        "Query DB directly for the user record",
+        "Verify password field is a bcrypt hash, not plain text"
+      ],
+      "expected_result": "Password is bcrypt hash starting with '$2b$' — never plain text",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "REG_016",
+      "description": "Rate limiting on registration endpoint",
+      "steps": [
+        "Send 20 registration requests in rapid succession with different emails",
+        "Verify 429 is returned after threshold",
+        "Verify Retry-After header is present"
+      ],
+      "expected_result": "429 Too Many Requests after threshold",
+      "priority": "High",
+      "type": "edge"
+    },
+    {
+      "id": "REG_017",
+      "description": "Registered user can immediately login",
+      "steps": [
+        "Register with valid credentials",
+        "Immediately POST /api/v1/auth/login with same credentials",
+        "Verify login returns 200 with access_token"
+      ],
+      "expected_result": "200 OK — user is login-ready immediately after registration",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "REG_018",
+      "description": "UI — Registration form renders with all fields",
+      "steps": [
+        "Navigate to /register",
+        "Verify name, email, password, confirmPassword inputs are visible",
+        "Verify Submit/Register button is visible"
+      ],
+      "expected_result": "All fields and submit button visible with no JS errors",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "REG_019",
+      "description": "UI — Password strength indicator updates as user types",
+      "steps": [
+        "Navigate to /register",
+        "Type 'abc' in password field",
+        "Verify strength indicator shows Weak",
+        "Type 'Test@1234' in password field",
+        "Verify strength indicator shows Strong"
+      ],
+      "expected_result": "Password strength indicator reacts in real-time",
+      "priority": "Medium",
+      "type": "positive"
+    },
+    {
+      "id": "REG_020",
+      "description": "UI — Show/hide password toggle works",
+      "steps": [
+        "Navigate to /register",
+        "Type password",
+        "Click the show/hide toggle icon",
+        "Verify password becomes visible (type changes to text)"
+      ],
+      "expected_result": "Toggle switches input type between password and text",
+      "priority": "Medium",
+      "type": "positive"
+    },
+    {
+      "id": "REG_021",
+      "description": "UI — Successful registration redirects or shows success state",
+      "steps": [
+        "Navigate to /register",
+        "Fill all valid fields",
+        "Click Register",
+        "Verify redirect to /login or /dashboard, OR success message shown"
+      ],
+      "expected_result": "User sees clear success state — not stuck on blank or same form",
+      "priority": "High",
+      "type": "positive"
+    },
+    {
+      "id": "REG_022",
+      "description": "UI — Already have account link navigates to login",
+      "steps": [
+        "Navigate to /register",
+        "Click 'Already have an account? Login' link",
+        "Verify URL changes to /login"
+      ],
+      "expected_result": "Navigation link to login page works correctly",
+      "priority": "Low",
+      "type": "positive"
+    },
+    {
+      "id": "REG_023",
+      "description": "UI — Duplicate email shows inline error without page reload",
+      "steps": [
+        "Navigate to /register",
+        "Enter an already-registered email",
+        "Submit form",
+        "Verify error message appears inline — page does not do a full reload"
+      ],
+      "expected_result": "Inline error 'Email already registered' shown — SPA behavior maintained",
+      "priority": "High",
+      "type": "negative"
+    }
+  ]
+}

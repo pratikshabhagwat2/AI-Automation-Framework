@@ -1,0 +1,233 @@
+name: QA Automation Pipeline
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      feature:
+        description: "Feature to test (leave blank for all)"
+        required: false
+        default: ""
+      scope:
+        description: "Test scope"
+        required: false
+        default: "both"
+        type: choice
+        options: [both, api, ui]
+      environment:
+        description: "Target environment"
+        required: false
+        default: "ci"
+        type: choice
+        options: [ci, staging, production]
+
+env:
+  BASE_URL:      ${{ secrets.BASE_URL      || 'http://localhost:8000' }}
+  UI_BASE_URL:   ${{ secrets.UI_BASE_URL   || 'http://localhost:3000' }}
+  TEST_EMAIL:    ${{ secrets.TEST_EMAIL    || 'testuser@example.com' }}
+  TEST_PASSWORD: ${{ secrets.TEST_PASSWORD || 'Test@1234' }}
+  HEADLESS: "true"
+  ENV: "ci"
+
+jobs:
+  # ── Setup: validate the framework can import cleanly ───────────────────────
+  sanity-check:
+    name: Sanity Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check feature registry
+        run: python cli.py list
+
+      - name: Check imports
+        run: |
+          python -c "
+          from core.feature_registry import FeatureRegistry
+          from core.data_factory     import DataFactory
+          from core.bug_dedup        import BugDedup
+          from core.dashboard        import DashboardGenerator
+          from core.spec_parser      import SpecParser
+          from integrations.lark     import LarkTracker
+          from integrations.jira     import JiraTracker
+          print('All imports OK')
+          "
+
+  # ── API Tests ──────────────────────────────────────────────────────────────
+  api-tests:
+    name: API Tests
+    runs-on: ubuntu-latest
+    needs: sanity-check
+    if: ${{ github.event.inputs.scope != 'ui' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run API tests via CLI
+        run: |
+          FEATURE_ARG=""
+          if [ -n "${{ github.event.inputs.feature }}" ]; then
+            FEATURE_ARG="--feature=${{ github.event.inputs.feature }}"
+          fi
+          python cli.py run \
+            --scope=api \
+            --env=${{ github.event.inputs.environment || 'ci' }} \
+            --all \
+            $FEATURE_ARG \
+            --verbose
+        env:
+          BASE_URL:      ${{ env.BASE_URL }}
+          TEST_EMAIL:    ${{ env.TEST_EMAIL }}
+          TEST_PASSWORD: ${{ env.TEST_PASSWORD }}
+          ENV:           ${{ github.event.inputs.environment || 'ci' }}
+
+      - name: Upload API reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-reports
+          path: reports/
+          retention-days: 14
+
+  # ── UI Tests ───────────────────────────────────────────────────────────────
+  ui-tests:
+    name: UI Tests (Playwright)
+    runs-on: ubuntu-latest
+    needs: sanity-check
+    if: ${{ github.event.inputs.scope != 'api' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        run: playwright install chromium --with-deps
+
+      - name: Run UI tests via CLI
+        run: |
+          FEATURE_ARG=""
+          if [ -n "${{ github.event.inputs.feature }}" ]; then
+            FEATURE_ARG="--feature=${{ github.event.inputs.feature }}"
+          fi
+          python cli.py run \
+            --scope=ui \
+            --env=${{ github.event.inputs.environment || 'ci' }} \
+            --all \
+            --headless true \
+            $FEATURE_ARG \
+            --verbose
+        env:
+          BASE_URL:      ${{ env.UI_BASE_URL }}
+          UI_BASE_URL:   ${{ env.UI_BASE_URL }}
+          TEST_EMAIL:    ${{ env.TEST_EMAIL }}
+          TEST_PASSWORD: ${{ env.TEST_PASSWORD }}
+          HEADLESS:      "true"
+          ENV:           ${{ github.event.inputs.environment || 'ci' }}
+
+      - name: Upload UI reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-reports
+          path: |
+            reports/
+            test-results/
+          retention-days: 14
+
+  # ── Dashboard & Bug Summary ────────────────────────────────────────────────
+  dashboard:
+    name: Build Dashboard & Bug Summary
+    runs-on: ubuntu-latest
+    needs: [api-tests, ui-tests]
+    if: always()
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download all reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-reports"
+          merge-multiple: true
+          path: reports/
+
+      - name: Build HTML dashboard
+        run: python cli.py report
+
+      - name: Show bug summary
+        run: python cli.py bugs
+
+      - name: Upload consolidated dashboard
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-dashboard
+          path: reports/html/dashboard.html
+          retention-days: 30
+
+  # ── Smoke Tests (fast gate on every PR) ───────────────────────────────────
+  smoke:
+    name: Smoke Tests (PR Gate)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    needs: sanity-check
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        run: playwright install chromium --with-deps
+
+      - name: Run smoke tests
+        run: |
+          python cli.py run \
+            --scope=api \
+            --env=ci \
+            --all \
+            --markers=smoke \
+            --verbose
+        env:
+          BASE_URL:   ${{ env.BASE_URL }}
+          TEST_EMAIL: ${{ env.TEST_EMAIL }}
+          TEST_PASSWORD: ${{ env.TEST_PASSWORD }}

@@ -1,0 +1,35 @@
+{
+  "_comment": "Environment configs. Override any value via environment variables.",
+  "local": {
+    "base_url":    "http://localhost:8000",
+    "ui_base_url": "http://localhost:3000",
+    "headless":    false,
+    "slow_mo":     0,
+    "timeout":     10,
+    "env_label":   "local"
+  },
+  "staging": {
+    "base_url":    "https://api.staging.example.com",
+    "ui_base_url": "https://staging.example.com",
+    "headless":    true,
+    "slow_mo":     0,
+    "timeout":     15,
+    "env_label":   "staging"
+  },
+  "production": {
+    "base_url":    "https://api.example.com",
+    "ui_base_url": "https://example.com",
+    "headless":    true,
+    "slow_mo":     0,
+    "timeout":     20,
+    "env_label":   "production"
+  },
+  "ci": {
+    "base_url":    "http://localhost:8000",
+    "ui_base_url": "http://localhost:3000",
+    "headless":    true,
+    "slow_mo":     0,
+    "timeout":     20,
+    "env_label":   "ci"
+  }
+}

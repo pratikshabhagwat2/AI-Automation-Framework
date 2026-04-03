@@ -1,0 +1,14 @@
+{
+  "feature": "login",
+  "display_name": "User Login",
+  "description": "Authenticates a user with email and password, returns JWT access token",
+  "api": {
+    "endpoint": "/api/v1/auth/login",
+    "method": "POST"
+  },
+  "ui": {
+    "url": "/login"
+  },
+  "tags": ["auth", "security", "core"],
+  "depends_on": []
+}

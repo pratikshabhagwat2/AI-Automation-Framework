@@ -1,0 +1,39 @@
+{
+  "feature": "registration",
+  "url": "/register",
+  "selectors": {
+    "name_input":             "input[name='name'], input[placeholder*='name' i], #name",
+    "email_input":            "input[type='email'], input[name='email'], #email",
+    "password_input":         "input[name='password'], input[type='password']:first-of-type, #password",
+    "confirm_password_input": "input[name='confirmPassword'], input[name='confirm_password'], input[type='password']:last-of-type",
+    "submit_button":          "button[type='submit'], button:has-text('Register'), button:has-text('Sign up')",
+    "error_message":          "[role='alert'], .error, [class*='error']",
+    "success_indicator":      ".success, [class*='success'], [role='status']"
+  },
+  "form_fields": [
+    {"key": "name_input",             "type": "text",     "required": false, "label": "name"},
+    {"key": "email_input",            "type": "email",    "required": true,  "label": "email"},
+    {"key": "password_input",         "type": "password", "required": true,  "label": "password"},
+    {"key": "confirm_password_input", "type": "password", "required": true,  "label": "confirmPassword"}
+  ],
+  "valid_credentials": {
+    "name_input":             "Test User",
+    "email_input":            "${UNIQUE_EMAIL}",
+    "password_input":         "${TEST_PASSWORD}",
+    "confirm_password_input": "${TEST_PASSWORD}"
+  },
+  "expected_redirect_after_success": "/dashboard",
+  "security_fields": ["name_input", "email_input"],
+  "masked_fields":   ["password_input", "confirm_password_input"],
+  "show_hide_toggle": true,
+  "navigation_links": [
+    {"label": "login", "expected_url": "/login"}
+  ],
+  "viewports": [
+    {"width": 1440, "height": 900,  "label": "desktop"},
+    {"width": 1280, "height": 800,  "label": "laptop"},
+    {"width": 1024, "height": 768,  "label": "tablet_landscape"},
+    {"width": 768,  "height": 1024, "label": "tablet_portrait"},
+    {"width": 390,  "height": 844,  "label": "mobile"}
+  ]
+}

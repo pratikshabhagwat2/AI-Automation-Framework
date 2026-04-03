@@ -1,0 +1,240 @@
+{
+  "endpoint": "/api/v1/auth/register",
+  "method": "POST",
+  "base_url_env_var": "BASE_URL",
+  "test_scenarios": [
+    {
+      "id": "API_REG_001",
+      "name": "Valid registration — all fields",
+      "payload": {
+        "name": "Test User",
+        "email": "newuser_001@example.com",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 201,
+      "validations": [
+        "response.status_code == 201",
+        "'password' not in response.json() or response.json().get('password', '').startswith('$2b$')"
+      ]
+    },
+    {
+      "id": "API_REG_002",
+      "name": "Duplicate email",
+      "payload": {
+        "name": "Test User",
+        "email": "existing@example.com",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 409,
+      "validations": [
+        "response.status_code == 409",
+        "'already' in response.text.lower() or 'exists' in response.text.lower() or 'conflict' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_REG_003",
+      "name": "Password mismatch",
+      "payload": {
+        "name": "Test User",
+        "email": "mismatch@example.com",
+        "password": "Test@1234",
+        "confirmPassword": "Different@99"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'password' in response.text.lower() or 'match' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_REG_004",
+      "name": "Password too short (3 chars)",
+      "payload": {
+        "name": "Test User",
+        "email": "short_pw@example.com",
+        "password": "ab1",
+        "confirmPassword": "ab1"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400"
+      ]
+    },
+    {
+      "id": "API_REG_005",
+      "name": "Weak password — no special char or digit",
+      "payload": {
+        "name": "Test User",
+        "email": "weak_pw@example.com",
+        "password": "OnlyLetters",
+        "confirmPassword": "OnlyLetters"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400"
+      ]
+    },
+    {
+      "id": "API_REG_006",
+      "name": "Empty email",
+      "payload": {
+        "name": "Test User",
+        "email": "",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'email' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_REG_007",
+      "name": "Empty password",
+      "payload": {
+        "name": "Test User",
+        "email": "emptypw@example.com",
+        "password": "",
+        "confirmPassword": ""
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'password' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_REG_008",
+      "name": "Empty body",
+      "payload": {},
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400"
+      ]
+    },
+    {
+      "id": "API_REG_009",
+      "name": "Invalid email format",
+      "payload": {
+        "name": "Test User",
+        "email": "notanemail",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'email' in response.text.lower() or 'invalid' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_REG_010",
+      "name": "Valid plus-addressed email",
+      "payload": {
+        "name": "Test User",
+        "email": "user+tag@example.com",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 201,
+      "validations": [
+        "response.status_code == 201"
+      ]
+    },
+    {
+      "id": "API_REG_011",
+      "name": "SQL injection in email",
+      "payload": {
+        "name": "Test User",
+        "email": "' OR 1=1 --",
+        "password": "anything",
+        "confirmPassword": "anything"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code in [400, 401]",
+        "response.status_code != 500",
+        "'traceback' not in response.text.lower()",
+        "'sqlalchemy' not in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_REG_012",
+      "name": "XSS in name field",
+      "payload": {
+        "name": "<script>alert(1)</script>",
+        "email": "xss_name@example.com",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 201,
+      "validations": [
+        "response.status_code in [201, 400]",
+        "response.status_code != 500",
+        "'<script>' not in response.text"
+      ]
+    },
+    {
+      "id": "API_REG_013",
+      "name": "500-char name",
+      "payload": {
+        "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "email": "longname@example.com",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code in [201, 400]",
+        "response.status_code != 500"
+      ]
+    },
+    {
+      "id": "API_REG_014",
+      "name": "Uppercase email is normalized",
+      "payload": {
+        "name": "Test User",
+        "email": "UPPER@EXAMPLE.COM",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 201,
+      "validations": [
+        "response.status_code == 201"
+      ]
+    },
+    {
+      "id": "API_REG_015",
+      "name": "Response must not include plain-text password",
+      "payload": {
+        "name": "Test User",
+        "email": "nopwleak@example.com",
+        "password": "Test@1234",
+        "confirmPassword": "Test@1234"
+      },
+      "expected_status": 201,
+      "validations": [
+        "response.status_code == 201",
+        "'Test@1234' not in response.text"
+      ]
+    },
+    {
+      "id": "API_REG_016",
+      "name": "Null values for required fields",
+      "payload": {
+        "name": null,
+        "email": null,
+        "password": null,
+        "confirmPassword": null
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "response.status_code != 500"
+      ]
+    }
+  ]
+}

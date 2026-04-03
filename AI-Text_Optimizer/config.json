@@ -1,0 +1,9 @@
+{
+  "api_key": "YOUR_ANTHROPIC_API_KEY_HERE",
+  "model": "claude-haiku-4-5-20251001",
+  "hotkey": "ctrl+shift+space",
+  "default_mode": "polish",
+  "auto_paste": false,
+  "show_preview": true,
+  "max_tokens": 1024
+}

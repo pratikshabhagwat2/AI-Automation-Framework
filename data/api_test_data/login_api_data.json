@@ -1,0 +1,202 @@
+{
+  "endpoint": "/api/v1/auth/login",
+  "method": "POST",
+  "base_url_env_var": "BASE_URL",
+  "test_scenarios": [
+    {
+      "id": "API_LOGIN_001",
+      "name": "Valid credentials",
+      "payload": {
+        "email": "testuser@example.com",
+        "password": "Test@1234"
+      },
+      "expected_status": 200,
+      "validations": [
+        "response.json().get('access_token') is not None",
+        "len(response.json().get('access_token', '')) > 0",
+        "response.headers.get('Content-Type', '').startswith('application/json')"
+      ]
+    },
+    {
+      "id": "API_LOGIN_002",
+      "name": "Wrong password",
+      "payload": {
+        "email": "testuser@example.com",
+        "password": "WrongPass99"
+      },
+      "expected_status": 401,
+      "validations": [
+        "'error' in response.json() or 'message' in response.json()",
+        "'access_token' not in response.json()"
+      ]
+    },
+    {
+      "id": "API_LOGIN_003",
+      "name": "Non-existent email",
+      "payload": {
+        "email": "nobody@nowhere.com",
+        "password": "Test@1234"
+      },
+      "expected_status": 401,
+      "validations": [
+        "'access_token' not in response.json()",
+        "'email not found' not in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_LOGIN_004",
+      "name": "Empty email",
+      "payload": {
+        "email": "",
+        "password": "Test@1234"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'email' in response.text.lower() or 'required' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_LOGIN_005",
+      "name": "Empty password",
+      "payload": {
+        "email": "testuser@example.com",
+        "password": ""
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'password' in response.text.lower() or 'required' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_LOGIN_006",
+      "name": "Empty body",
+      "payload": {},
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400"
+      ]
+    },
+    {
+      "id": "API_LOGIN_007",
+      "name": "Invalid email format",
+      "payload": {
+        "email": "notanemail",
+        "password": "Test@1234"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'email' in response.text.lower() or 'invalid' in response.text.lower()"
+      ]
+    },
+    {
+      "id": "API_LOGIN_008",
+      "name": "SQL injection in email",
+      "payload": {
+        "email": "' OR 1=1 --",
+        "password": "anything"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code in [400, 401]",
+        "response.status_code != 500",
+        "'access_token' not in response.json()"
+      ]
+    },
+    {
+      "id": "API_LOGIN_009",
+      "name": "XSS in email field",
+      "payload": {
+        "email": "<script>alert(1)</script>@x.com",
+        "password": "Test@1234"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "'<script>' not in response.text"
+      ]
+    },
+    {
+      "id": "API_LOGIN_010",
+      "name": "500-character password",
+      "payload": {
+        "email": "testuser@example.com",
+        "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code in [400, 401]",
+        "response.status_code != 500"
+      ]
+    },
+    {
+      "id": "API_LOGIN_011",
+      "name": "Extra unknown fields in body",
+      "payload": {
+        "email": "testuser@example.com",
+        "password": "Test@1234",
+        "role": "admin",
+        "is_superuser": true
+      },
+      "expected_status": 200,
+      "validations": [
+        "response.status_code == 200",
+        "response.json().get('access_token') is not None"
+      ]
+    },
+    {
+      "id": "API_LOGIN_012",
+      "name": "Email with leading/trailing whitespace",
+      "payload": {
+        "email": "  testuser@example.com  ",
+        "password": "Test@1234"
+      },
+      "expected_status": 200,
+      "validations": [
+        "response.status_code == 200",
+        "response.json().get('access_token') is not None"
+      ]
+    },
+    {
+      "id": "API_LOGIN_013",
+      "name": "Uppercase email (case insensitivity)",
+      "payload": {
+        "email": "TESTUSER@EXAMPLE.COM",
+        "password": "Test@1234"
+      },
+      "expected_status": 200,
+      "validations": [
+        "response.status_code == 200"
+      ]
+    },
+    {
+      "id": "API_LOGIN_014",
+      "name": "Null values for email and password",
+      "payload": {
+        "email": null,
+        "password": null
+      },
+      "expected_status": 400,
+      "validations": [
+        "response.status_code == 400",
+        "response.status_code != 500"
+      ]
+    },
+    {
+      "id": "API_LOGIN_015",
+      "name": "Missing Content-Type header",
+      "payload": {
+        "email": "testuser@example.com",
+        "password": "Test@1234"
+      },
+      "expected_status": 415,
+      "send_as_raw": true,
+      "headers": {},
+      "validations": [
+        "response.status_code in [400, 415]"
+      ]
+    }
+  ]
+}

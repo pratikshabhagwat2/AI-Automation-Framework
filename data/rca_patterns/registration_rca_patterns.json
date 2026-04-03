@@ -1,0 +1,77 @@
+{
+  "feature": "Registration",
+  "patterns": [
+    {
+      "id": "RCA_REG_001",
+      "error_pattern": "409 Conflict not returned for duplicate email",
+      "likely_cause": "Unique constraint on email column exists in DB but the handler catches the DB error as a generic 500, or unique check is done only in application layer after the insert attempt",
+      "suggested_fix": "Catch IntegrityError / UniqueViolation from the DB driver and map it explicitly to HTTP 409. Add application-level pre-check with SELECT before INSERT for clarity."
+    },
+    {
+      "id": "RCA_REG_002",
+      "error_pattern": "Plain text password visible in response body or logs",
+      "likely_cause": "Response serializer includes all model fields including password, or a debug logger is printing the entire request payload including passwords",
+      "suggested_fix": "Exclude password field from all serializer outputs. Use a response schema/DTO that explicitly lists safe fields. Scrub password from logs at the middleware level."
+    },
+    {
+      "id": "RCA_REG_003",
+      "error_pattern": "500 error on SQL injection payload in registration",
+      "likely_cause": "Raw SQL used in INSERT or SELECT query with string interpolation instead of parameterized query",
+      "suggested_fix": "Use ORM or parameterized queries exclusively. Never interpolate user input into SQL. Add integration test that sends injection payloads."
+    },
+    {
+      "id": "RCA_REG_004",
+      "error_pattern": "Password stored as plain text in database",
+      "likely_cause": "Hashing step (bcrypt/argon2) was never implemented, or was bypassed during a refactor, or a test seed script inserted plain text users that were never cleaned up",
+      "suggested_fix": "Ensure password is hashed BEFORE any DB write. Add DB assertion in registration test that verifies stored value starts with '$2b$'. Run a one-time migration to hash any legacy plain-text records."
+    },
+    {
+      "id": "RCA_REG_005",
+      "error_pattern": "Password validation not enforced — weak password accepted as 200/201",
+      "likely_cause": "Password complexity validation is only on the frontend (client-side JS) and not re-validated in the API handler",
+      "suggested_fix": "Always re-validate password complexity server-side. Never trust client-side validation alone. Add regex check in the handler or Pydantic/Joi schema."
+    },
+    {
+      "id": "RCA_REG_006",
+      "error_pattern": "Registered user cannot login immediately after registration (401 on immediate login)",
+      "likely_cause": "User record created but email verification flag blocks login before verification, OR transaction not committed before response is returned (race condition)",
+      "suggested_fix": "If email verification is required, return a 202 Accepted with 'check your email' message instead of 201. If no verification needed, ensure DB commit happens before login attempt. Add a post-registration login test to the CI suite."
+    },
+    {
+      "id": "RCA_REG_007",
+      "error_pattern": "XSS payload in name field stored and later reflected unescaped",
+      "likely_cause": "Name is stored raw and rendered directly into HTML in profile pages or emails without escaping",
+      "suggested_fix": "Escape all user-controlled strings when rendering in HTML context. Use templating engines with auto-escaping (Jinja2 default, React JSX). Consider stripping HTML tags on input with bleach/DOMPurify."
+    },
+    {
+      "id": "RCA_REG_008",
+      "error_pattern": "Uppercase email causes duplicate registration to succeed (409 not triggered)",
+      "likely_cause": "Email uniqueness check is case-sensitive ('USER@X.COM' != 'user@x.com' in DB comparison) but login normalizes to lowercase, creating phantom duplicates",
+      "suggested_fix": "Store email as lowercase always. Apply LOWER() or citext in DB unique constraint. Normalize email on both registration and login: email.strip().lower()."
+    },
+    {
+      "id": "RCA_REG_009",
+      "error_pattern": "No rate limiting on registration — spam account creation possible",
+      "likely_cause": "Rate limiter applied only to /login and not /register, allowing automated account creation at scale",
+      "suggested_fix": "Apply rate limiting to /register (e.g., 5 registrations per IP per hour). Consider CAPTCHA for public-facing registration. Log and alert on high registration volume from single IP."
+    },
+    {
+      "id": "RCA_REG_010",
+      "error_pattern": "confirmPassword field accepted but not validated server-side",
+      "likely_cause": "Backend receives both fields but skips the comparison check, relying only on the frontend to enforce match",
+      "suggested_fix": "Always validate password == confirmPassword server-side in the handler. The frontend check is UX only — not a security control."
+    },
+    {
+      "id": "RCA_REG_011",
+      "error_pattern": "Registration succeeds but no email verification sent",
+      "likely_cause": "Email service call is fire-and-forget with no error handling, or SMTP credentials are missing in env, or email queue worker is not running",
+      "suggested_fix": "Log email send attempts and failures. Return 201 with a flag 'verification_email_sent: false' if send failed. Alert on sustained email delivery failures."
+    },
+    {
+      "id": "RCA_REG_012",
+      "error_pattern": "500 returned for 500-character name field",
+      "likely_cause": "DB column has VARCHAR(255) or similar length limit, but API layer has no max_length validation — DB throws a truncation or overflow error that isn't caught",
+      "suggested_fix": "Add max_length validation in the API schema (e.g., max_length=100 for name). Return 400 with a clear error before the DB is ever touched."
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "feature": "Login",
+  "patterns": [
+    {
+      "id": "RCA_001",
+      "error_pattern": "500 Internal Server Error on login",
+      "likely_cause": "Unhandled exception in auth handler — often DB connection failure, missing env variable, or null pointer during credential lookup",
+      "suggested_fix": "Check server logs for stack trace. Verify DB connection pool is healthy. Ensure all required env vars (DB_URL, JWT_SECRET) are set."
+    },
+    {
+      "id": "RCA_002",
+      "error_pattern": "401 returned for valid credentials",
+      "likely_cause": "Password hashing mismatch (bcrypt rounds changed), case-sensitive email comparison, or expired/revoked test account",
+      "suggested_fix": "Verify password hash algorithm matches at registration and login. Check email normalization logic. Reset test user credentials."
+    },
+    {
+      "id": "RCA_003",
+      "error_pattern": "400 returned for valid payload",
+      "likely_cause": "Schema validation is too strict — rejecting valid but edge-case inputs (e.g., + in email, long but valid password)",
+      "suggested_fix": "Review Pydantic/Joi/Zod schema. Align validation rules with RFC 5321 for email. Check max_length constraints."
+    },
+    {
+      "id": "RCA_004",
+      "error_pattern": "SQL injection payload returns 500 or leaks DB error",
+      "likely_cause": "Raw SQL query without parameterization, or ORM bypassed with raw string interpolation",
+      "suggested_fix": "Use ORM parameterized queries exclusively. Never interpolate user input into SQL strings. Add input sanitization layer."
+    },
+    {
+      "id": "RCA_005",
+      "error_pattern": "XSS payload reflected in response body",
+      "likely_cause": "Error messages are built by interpolating raw user input without HTML encoding",
+      "suggested_fix": "Sanitize all user input before including in error messages. Use a centralized error formatter that escapes output."
+    },
+    {
+      "id": "RCA_006",
+      "error_pattern": "No rate limiting — 429 never triggered",
+      "likely_cause": "Rate limiting middleware not applied to login route, or threshold set too high, or applied only to registered-user routes",
+      "suggested_fix": "Apply rate limiting middleware specifically to /auth/login. Configure threshold (e.g., 5 failed attempts per minute per IP). Add Retry-After header."
+    },
+    {
+      "id": "RCA_007",
+      "error_pattern": "access_token missing from 200 response",
+      "likely_cause": "JWT signing step silently failed (missing secret key), or response serializer excluded the token field",
+      "suggested_fix": "Check JWT_SECRET env var is loaded. Add assertion in auth handler that token is non-null before returning. Log token generation step."
+    },
+    {
+      "id": "RCA_008",
+      "error_pattern": "UI form submits but no error shown on 401",
+      "likely_cause": "Frontend error handler is not connected to the login form state, or catches error but only logs to console",
+      "suggested_fix": "Ensure API error response is piped to form error state. Display server error message below form or as toast."
+    },
+    {
+      "id": "RCA_009",
+      "error_pattern": "Double submit sends two API requests",
+      "likely_cause": "Submit button is not disabled after first click, and no debounce/throttle applied to the submit handler",
+      "suggested_fix": "Set button to disabled state immediately on first click. Use a loading flag in component state. Optionally add request deduplication."
+    },
+    {
+      "id": "RCA_010",
+      "error_pattern": "Login succeeds but redirect does not happen",
+      "likely_cause": "Token stored correctly but navigation call missing or conditional on wrong state variable. Could also be router guard blocking redirect.",
+      "suggested_fix": "Verify navigation is called after token is saved to storage. Check router auth guard — ensure it reads fresh token from storage."
+    },
+    {
+      "id": "RCA_011",
+      "error_pattern": "Whitespace in email causes 401 for valid user",
+      "likely_cause": "Email is stored with whitespace at registration OR trimming is applied at registration but not at login (or vice versa)",
+      "suggested_fix": "Apply email.strip().lower() consistently at BOTH registration and login. Add a data migration to clean existing records."
+    },
+    {
+      "id": "RCA_012",
+      "error_pattern": "Token expires too quickly / immediately",
+      "likely_cause": "JWT exp claim set in seconds but interpreted as milliseconds, or server clock drift between issuing server and validating server",
+      "suggested_fix": "Verify JWT expiry unit is consistent (use seconds for standard JWT). Sync server clocks via NTP. Log token exp value at generation."
+    },
+    {
+      "id": "RCA_013",
+      "error_pattern": "Login works in dev but fails in CI/staging",
+      "likely_cause": "Test user not seeded in CI DB, or BASE_URL env var not set in CI environment, or SSL certificate mismatch",
+      "suggested_fix": "Add test user seeding step to CI pipeline before tests run. Verify all env vars are set in GitHub Actions secrets. Check SSL handling in requests config."
+    },
+    {
+      "id": "RCA_014",
+      "error_pattern": "Response time > 3s on login",
+      "likely_cause": "bcrypt rounds set too high (>12), missing DB index on email column, or N+1 query during user lookup",
+      "suggested_fix": "Reduce bcrypt rounds to 10-12 for API contexts. Add DB index on users.email. Profile SQL queries with EXPLAIN ANALYZE."
+    }
+  ]
+}
